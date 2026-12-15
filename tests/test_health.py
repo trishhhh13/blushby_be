@@ -18,3 +18,8 @@ def test_health() -> None:
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
+
+def test_db_health_not_configured() -> None:
+    response = client.get("/health/db")
+    assert response.status_code == 200
+    assert response.json() == {"database": "not_configured"}
