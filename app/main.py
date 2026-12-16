@@ -2,8 +2,9 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes.auth import router as auth_router
@@ -48,6 +49,14 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @application.exception_handler(SQLAlchemyError)
+    def handle_sqlalchemy_error(_: Request, exc: SQLAlchemyError) -> JSONResponse:
+        logger.error("Database error: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Database unreachable"},
+        )
 
     application.include_router(health_router)
     application.include_router(auth_router)
