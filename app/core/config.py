@@ -11,7 +11,9 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: str = "development"
     debug: bool = True
-    database_url: Optional[str] = None  # noqa: FA100 (Pydantic 3.9 runtime eval)
+    database_url: Optional[str] = None
+    supabase_url: Optional[str] = None
+    supabase_jwt_secret: Optional[str] = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
