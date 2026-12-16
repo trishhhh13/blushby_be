@@ -5,9 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models.user import User, UserDevice
-from app.schemas.auth import SignupRequest, SignupResponse
-from app.services.supabase_auth import sign_up_with_supabase
+from app.models.user import User
+from app.schemas.auth import LoginRequest, LoginResponse, SignupRequest, SignupResponse
+from app.services.device import upsert_user_device
+from app.services.supabase_auth import sign_in_with_supabase, sign_up_with_supabase
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -59,14 +60,7 @@ def signup(
     db.flush()
 
     if payload.device is not None:
-        db.add(
-            UserDevice(
-                user_id=user.id,
-                device_id=payload.device.device_id,
-                platform=payload.device.platform,
-                push_token=payload.device.push_token,
-            )
-        )
+        upsert_user_device(db, user.id, payload.device)
 
     db.commit()
     db.refresh(user)
@@ -79,3 +73,31 @@ def signup(
         email_confirmation_required=auth_result.access_token is None,
     )
 
+
+@router.post("/login", response_model=LoginResponse)
+def login(
+    payload: LoginRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> LoginResponse:
+    """Authenticate a user via Supabase Auth and update device metadata if provided."""
+    auth_result = sign_in_with_supabase(payload.email.lower(), payload.password)
+
+    user = db.scalar(select(User).where(User.id == auth_result.user_id))
+    if user is not None:
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User account is inactive",
+            )
+        if payload.device is not None:
+            upsert_user_device(db, user.id, payload.device)
+            db.commit()
+            db.refresh(user)
+
+    return LoginResponse(
+        user=user,
+        access_token=auth_result.access_token or "",
+        refresh_token=auth_result.refresh_token or "",
+        expires_in=auth_result.expires_in,
+        onboarding_required=user is None,
+    )

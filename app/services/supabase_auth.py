@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 from uuid import UUID
 
 import httpx
@@ -9,8 +9,8 @@ from app.core.config import get_settings
 
 
 @dataclass(frozen=True)
-class SupabaseSignupResult:
-    """Result returned by Supabase Auth signup."""
+class SupabaseAuthResult:
+    """Result returned by Supabase Auth signup or login."""
 
     user_id: UUID
     email: str
@@ -19,8 +19,7 @@ class SupabaseSignupResult:
     expires_in: Optional[int] = None
 
 
-def sign_up_with_supabase(email: str, password: str) -> SupabaseSignupResult:
-    """Create a user in Supabase Auth via /auth/v1/signup."""
+def _post_supabase_auth(path: str, payload: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     if not settings.supabase_url or not settings.supabase_anon_key:
         raise HTTPException(
@@ -28,19 +27,14 @@ def sign_up_with_supabase(email: str, password: str) -> SupabaseSignupResult:
             detail="SUPABASE_URL and SUPABASE_ANON_KEY must be configured",
         )
 
-    url = f"{settings.supabase_url.rstrip('/')}/auth/v1/signup"
+    url = f"{settings.supabase_url.rstrip('/')}{path}"
     headers = {
         "apikey": settings.supabase_anon_key,
         "Content-Type": "application/json",
     }
 
     try:
-        response = httpx.post(
-            url,
-            json={"email": email, "password": password},
-            headers=headers,
-            timeout=10.0,
-        )
+        response = httpx.post(url, json=payload, headers=headers, timeout=10.0)
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -48,21 +42,30 @@ def sign_up_with_supabase(email: str, password: str) -> SupabaseSignupResult:
         ) from exc
 
     data = response.json() if response.content else {}
-
     if response.status_code >= 400:
         message = (
             data.get("msg")
             or data.get("error_description")
             or data.get("message")
-            or "Supabase signup failed"
+            or "Supabase authentication failed"
         )
-        mapped_status = (
-            status.HTTP_409_CONFLICT
-            if "already registered" in message.lower()
-            else status.HTTP_400_BAD_REQUEST
-        )
+        lowered = message.lower()
+        if "already registered" in lowered:
+            mapped_status = status.HTTP_409_CONFLICT
+        elif "invalid login credentials" in lowered or response.status_code in (400, 401):
+            mapped_status = (
+                status.HTTP_401_UNAUTHORIZED
+                if "invalid login" in lowered or response.status_code == 401
+                else status.HTTP_400_BAD_REQUEST
+            )
+        else:
+            mapped_status = status.HTTP_400_BAD_REQUEST
         raise HTTPException(status_code=mapped_status, detail=message)
 
+    return data
+
+
+def _parse_auth_result(data: dict[str, Any], fallback_email: str) -> SupabaseAuthResult:
     user_obj = data.get("user") if isinstance(data.get("user"), dict) else data
     raw_user_id = user_obj.get("id") if isinstance(user_obj, dict) else None
     if not raw_user_id:
@@ -71,11 +74,34 @@ def sign_up_with_supabase(email: str, password: str) -> SupabaseSignupResult:
             detail="Unexpected response from Supabase Auth",
         )
 
-    return SupabaseSignupResult(
+    return SupabaseAuthResult(
         user_id=UUID(raw_user_id),
-        email=(user_obj.get("email") or email).lower(),
+        email=(user_obj.get("email") or fallback_email).lower(),
         access_token=data.get("access_token"),
         refresh_token=data.get("refresh_token"),
         expires_in=data.get("expires_in"),
     )
 
+
+def sign_up_with_supabase(email: str, password: str) -> SupabaseAuthResult:
+    """Create a user in Supabase Auth via /auth/v1/signup."""
+    data = _post_supabase_auth(
+        "/auth/v1/signup",
+        {"email": email, "password": password},
+    )
+    return _parse_auth_result(data, email)
+
+
+def sign_in_with_supabase(email: str, password: str) -> SupabaseAuthResult:
+    """Authenticate a user in Supabase Auth via /auth/v1/token?grant_type=password."""
+    data = _post_supabase_auth(
+        "/auth/v1/token?grant_type=password",
+        {"email": email, "password": password},
+    )
+    result = _parse_auth_result(data, email)
+    if not result.access_token or not result.refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth did not return session tokens",
+        )
+    return result

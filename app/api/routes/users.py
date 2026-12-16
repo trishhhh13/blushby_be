@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core.security import SupabaseAuthUser, get_current_auth_user
 from app.db.session import get_db
-from app.models.user import User, UserDevice
+from app.models.user import User
 from app.schemas.user import UserProfileUpsertRequest, UserResponse
+from app.services.device import upsert_user_device
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
@@ -82,25 +83,7 @@ def upsert_my_profile(
     db.flush()
 
     if payload.device is not None:
-        existing_device = db.scalar(
-            select(UserDevice).where(
-                UserDevice.user_id == user.id,
-                UserDevice.device_id == payload.device.device_id,
-            )
-        )
-        if existing_device is None:
-            db.add(
-                UserDevice(
-                    user_id=user.id,
-                    device_id=payload.device.device_id,
-                    platform=payload.device.platform,
-                    push_token=payload.device.push_token,
-                )
-            )
-        else:
-            existing_device.platform = payload.device.platform
-            existing_device.push_token = payload.device.push_token
-            existing_device.is_active = True
+        upsert_user_device(db, user.id, payload.device)
 
     db.commit()
     db.refresh(user)
