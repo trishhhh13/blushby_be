@@ -1,9 +1,32 @@
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
+from app.api.routes.ui import router as ui_router
 from app.api.routes.users import router as users_router
 from app.core.config import get_settings
+from app.db.base import Base
+from app.db.session import get_engine
+from app.models import user as _user_models  # noqa: F401
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    """Ensure database tables exist on startup when DATABASE_URL is configured."""
+    engine = get_engine()
+    if engine is not None:
+        try:
+            Base.metadata.create_all(bind=engine)
+        except SQLAlchemyError as exc:
+            logger.warning("Could not initialize database tables on startup: %s", exc)
+    yield
 
 
 def create_app() -> FastAPI:
@@ -14,11 +37,13 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version=settings.app_version,
         debug=settings.debug,
+        lifespan=lifespan,
     )
 
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)
+    application.include_router(ui_router)
 
     @application.get("/", tags=["root"])
     def root() -> dict[str, str]:
