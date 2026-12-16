@@ -1,0 +1,162 @@
+from datetime import datetime, timezone
+from typing import Any
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from app.api.routes import auth as auth_route
+from app.db.session import get_db
+from app.main import app
+from app.models.user import User, UserDevice
+from app.services.supabase_auth import SupabaseSignupResult
+
+
+class FakeAuthSession:
+    """Minimal in-memory session stub for testing /auth/signup."""
+
+    def __init__(self) -> None:
+        self.users: list[User] = []
+        self.devices: list[UserDevice] = []
+        self._pending: list[Any] = []
+
+    def scalar(self, statement: Any) -> Any:
+        params = statement.compile().params
+        for value in params.values():
+            for user in self.users:
+                if user.email == value or user.username == value:
+                    return user
+        return None
+
+    def add(self, obj: Any) -> None:
+        self._pending.append(obj)
+
+    def flush(self) -> None:
+        for obj in self._pending:
+            if isinstance(obj, (User, UserDevice)) and obj.id is None:
+                obj.id = uuid4()
+            if isinstance(obj, (User, UserDevice)):
+                obj.is_active = True if obj.is_active is None else obj.is_active
+                obj.created_at = obj.created_at or datetime.now(timezone.utc)
+                obj.updated_at = datetime.now(timezone.utc)
+
+    def commit(self) -> None:
+        self.flush()
+        for obj in self._pending:
+            if isinstance(obj, User) and obj not in self.users:
+                self.users.append(obj)
+            elif isinstance(obj, UserDevice) and obj not in self.devices:
+                self.devices.append(obj)
+        self._pending.clear()
+
+    def refresh(self, obj: Any) -> None:
+        pass
+
+
+def _valid_signup_payload() -> dict[str, Any]:
+    return {
+        "email": "Aarav@Example.com",
+        "password": "StrongPassword123",
+        "username": "aarav_13",
+        "full_name": "Aarav Sharma",
+        "gender": "boy",
+        "age": 22,
+        "country": "IN",
+        "preferred_gender": "girl",
+        "preferred_age_min": 19,
+        "preferred_age_max": 25,
+        "preferred_countries": ["IN", "AE"],
+        "avoided_countries": ["XX"],
+        "device": {
+            "device_id": "iphone-uuid-123",
+            "platform": "ios",
+            "push_token": "apns-token-xyz",
+        },
+    }
+
+
+def test_signup_with_supabase_session(monkeypatch: Any) -> None:
+    supabase_uid = uuid4()
+    monkeypatch.setattr(
+        auth_route,
+        "sign_up_with_supabase",
+        lambda email, password: SupabaseSignupResult(
+            user_id=supabase_uid,
+            email=email,
+            access_token="sb-access-token",
+            refresh_token="sb-refresh-token",
+            expires_in=3600,
+        ),
+    )
+
+    fake_db = FakeAuthSession()
+    app.dependency_overrides[get_db] = lambda: fake_db
+    try:
+        client = TestClient(app)
+        response = client.post("/api/v1/auth/signup", json=_valid_signup_payload())
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["access_token"] == "sb-access-token"
+    assert data["refresh_token"] == "sb-refresh-token"
+    assert data["email_confirmation_required"] is False
+    assert data["user"]["id"] == str(supabase_uid)
+    assert data["user"]["email"] == "aarav@example.com"
+    assert data["user"]["username"] == "aarav_13"
+    assert data["user"]["preferred_gender"] == "girl"
+    assert data["user"]["preferred_countries"] == ["IN", "AE"]
+    assert data["user"]["avoided_countries"] == ["XX"]
+    assert len(fake_db.devices) == 1
+
+
+def test_signup_with_email_confirmation_required(monkeypatch: Any) -> None:
+    supabase_uid = uuid4()
+    monkeypatch.setattr(
+        auth_route,
+        "sign_up_with_supabase",
+        lambda email, password: SupabaseSignupResult(
+            user_id=supabase_uid,
+            email=email,
+            access_token=None,
+        ),
+    )
+
+    fake_db = FakeAuthSession()
+    app.dependency_overrides[get_db] = lambda: fake_db
+    try:
+        client = TestClient(app)
+        response = client.post("/api/v1/auth/signup", json=_valid_signup_payload())
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["access_token"] is None
+    assert data["email_confirmation_required"] is True
+    assert data["user"]["id"] == str(supabase_uid)
+
+
+def test_signup_duplicate_username_skips_supabase(monkeypatch: Any) -> None:
+    called = False
+
+    def _fail_if_called(email: str, password: str) -> SupabaseSignupResult:
+        nonlocal called
+        called = True
+        raise AssertionError("Supabase should not be called when username exists")
+
+    monkeypatch.setattr(auth_route, "sign_up_with_supabase", _fail_if_called)
+
+    fake_db = FakeAuthSession()
+    fake_db.users.append(User(id=uuid4(), email="other@example.com", username="aarav_13"))
+    app.dependency_overrides[get_db] = lambda: fake_db
+    try:
+        client = TestClient(app)
+        response = client.post("/api/v1/auth/signup", json=_valid_signup_payload())
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Username is already taken"
+    assert called is False
+

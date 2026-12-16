@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     debug: bool = True
     database_url: Optional[str] = None
     supabase_url: Optional[str] = None
+    supabase_anon_key: Optional[str] = None
     supabase_jwt_secret: Optional[str] = None
 
     model_config = SettingsConfigDict(
