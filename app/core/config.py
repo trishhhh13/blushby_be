@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     supabase_url: Optional[str] = None
     supabase_anon_key: Optional[str] = None
     supabase_jwt_secret: Optional[str] = None
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Return configured CORS origins as a cleaned list."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     model_config = SettingsConfigDict(
         env_file=".env",
