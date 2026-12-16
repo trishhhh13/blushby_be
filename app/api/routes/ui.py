@@ -421,3 +421,4 @@ _AUTH_UI_HTML = """<!DOCTYPE html>
 def auth_ui() -> HTMLResponse:
     """Serve a lightweight Login & Sign Up screen for testing the API."""
     return HTMLResponse(content=_AUTH_UI_HTML)
+

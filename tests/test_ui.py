@@ -12,3 +12,4 @@ def test_auth_ui_renders() -> None:
     assert "Blushby" in response.text
     assert "/api/v1/auth/login" in response.text
     assert "/api/v1/auth/signup" in response.text
+
