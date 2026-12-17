@@ -26,12 +26,13 @@ def test_db_health_not_configured() -> None:
 
 
 def test_cors_allows_local_web() -> None:
-    response = client.options(
-        "/api/v1/auth/login",
-        headers={
-            "Origin": "http://localhost:5173",
-            "Access-Control-Request-Method": "POST",
-        },
-    )
-    assert response.status_code == 200
-    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    for origin in ("http://localhost:5173", "https://blushby.netlify.app"):
+        response = client.options(
+            "/api/v1/auth/login",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == origin
