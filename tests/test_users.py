@@ -49,6 +49,11 @@ class FakeSession:
     def add(self, obj: Any) -> None:
         self._pending.append(obj)
 
+    def delete(self, obj: Any) -> None:
+        if isinstance(obj, User) and obj in self.users:
+            self.users.remove(obj)
+            self.devices = [dev for dev in self.devices if dev.user_id != obj.id]
+
     def flush(self) -> None:
         for obj in self._pending:
             if isinstance(obj, (User, UserDevice)):
@@ -212,3 +217,94 @@ def test_upsert_invalid_age_preference(monkeypatch: Any) -> None:
         get_settings.cache_clear()
 
     assert response.status_code == 422
+
+
+def test_delete_my_account_requires_auth() -> None:
+    client = TestClient(app)
+    response = client.delete("/api/v1/users/me")
+    assert response.status_code == 401
+
+
+def test_delete_my_account_success(monkeypatch: Any) -> None:
+    secret = "test-supabase-jwt-secret-32-bytes-long!"
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", secret)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    get_settings.cache_clear()
+
+    user_id = uuid4()
+    token = _make_supabase_jwt(user_id, "aarav@example.com", secret)
+
+    fake_db = FakeSession()
+    fake_db.users.append(User(id=user_id, email="aarav@example.com", username="aarav_13"))
+    fake_db.devices.append(UserDevice(user_id=user_id, device_id="iphone-uuid-123"))
+
+    app.dependency_overrides[get_db] = lambda: fake_db
+    try:
+        client = TestClient(app)
+        response = client.delete(
+            "/api/v1/users/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "auth_deleted": False}
+    assert fake_db.users == []
+    assert fake_db.devices == []
+
+
+def test_delete_my_account_with_supabase_admin(monkeypatch: Any) -> None:
+    secret = "test-supabase-jwt-secret-32-bytes-long!"
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", secret)
+    get_settings.cache_clear()
+
+    user_id = uuid4()
+    token = _make_supabase_jwt(user_id, "aarav@example.com", secret)
+    monkeypatch.setattr(
+        "app.api.routes.users.delete_user_from_supabase",
+        lambda uid: uid == user_id,
+    )
+
+    fake_db = FakeSession()
+    fake_db.users.append(User(id=user_id, email="aarav@example.com", username="aarav_13"))
+
+    app.dependency_overrides[get_db] = lambda: fake_db
+    try:
+        client = TestClient(app)
+        response = client.delete(
+            "/api/v1/users/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "auth_deleted": True}
+    assert fake_db.users == []
+
+
+def test_delete_my_account_not_found(monkeypatch: Any) -> None:
+    secret = "test-supabase-jwt-secret-32-bytes-long!"
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", secret)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    get_settings.cache_clear()
+
+    token = _make_supabase_jwt(uuid4(), "missing@example.com", secret)
+    fake_db = FakeSession()
+
+    app.dependency_overrides[get_db] = lambda: fake_db
+    try:
+        client = TestClient(app)
+        response = client.delete(
+            "/api/v1/users/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "User account not found"

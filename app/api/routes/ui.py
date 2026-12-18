@@ -250,6 +250,7 @@ _AUTH_UI_HTML = """<!DOCTYPE html>
       <div class="profile-actions">
         <button type="button" class="secondary-btn" onclick="loadMe()">Refresh Profile</button>
         <button type="button" class="secondary-btn" onclick="logout()">Logout</button>
+        <button type="button" class="secondary-btn" style="color:#991b1b;border-color:#fecaca;" onclick="deleteAccount()">Delete Account</button>
       </div>
     </div>
 
@@ -408,6 +409,31 @@ _AUTH_UI_HTML = """<!DOCTYPE html>
       document.getElementById("profile-view").classList.add("hidden");
       document.getElementById("auth-view").classList.remove("hidden");
       showStatus("Logged out.");
+    }
+
+    async function deleteAccount() {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) return;
+      if (!window.confirm("Are you sure you want to permanently delete your account?")) {
+        return;
+      }
+      clearStatus();
+      try {
+        const res = await fetch("/api/v1/users/me", {
+          method: "DELETE",
+          headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) {
+          showStatus(await extractError(res), true);
+          return;
+        }
+        localStorage.removeItem(TOKEN_KEY);
+        document.getElementById("profile-view").classList.add("hidden");
+        document.getElementById("auth-view").classList.remove("hidden");
+        showStatus("Account deleted permanently.");
+      } catch (err) {
+        showStatus("Network error: " + err.message, true);
+      }
     }
 
     loadMe();

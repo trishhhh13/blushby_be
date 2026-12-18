@@ -105,3 +105,33 @@ def sign_in_with_supabase(email: str, password: str) -> SupabaseAuthResult:
             detail="Supabase Auth did not return session tokens",
         )
     return result
+
+
+def delete_user_from_supabase(user_id: UUID) -> bool:
+    """Delete a user from Supabase Auth if service role key is configured."""
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        return False
+
+    url = f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}"
+    headers = {
+        "apikey": settings.supabase_service_role_key,
+        "Authorization": f"Bearer {settings.supabase_service_role_key}",
+    }
+
+    try:
+        response = httpx.delete(url, headers=headers, timeout=10.0)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to reach Supabase Auth",
+        ) from exc
+
+    if response.status_code == status.HTTP_404_NOT_FOUND:
+        return False
+    if response.status_code >= 400:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to delete user from Supabase Auth",
+        )
+    return True

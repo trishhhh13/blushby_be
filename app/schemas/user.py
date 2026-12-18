@@ -61,3 +61,10 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
 
+
+class AccountDeleteResponse(BaseModel):
+    """Confirmation returned after deleting a user's account."""
+
+    deleted: bool = True
+    auth_deleted: bool
+

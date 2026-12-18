@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     supabase_url: Optional[str] = None
     supabase_anon_key: Optional[str] = None
     supabase_jwt_secret: Optional[str] = None
+    supabase_service_role_key: Optional[str] = None
     cors_origins: str = (
         "https://blushby.netlify.app,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
     )

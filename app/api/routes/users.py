@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from app.core.security import SupabaseAuthUser, get_current_auth_user
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.user import UserProfileUpsertRequest, UserResponse
+from app.schemas.user import AccountDeleteResponse, UserProfileUpsertRequest, UserResponse
 from app.services.device import upsert_user_device
+from app.services.supabase_auth import delete_user_from_supabase
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
@@ -88,4 +89,26 @@ def upsert_my_profile(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.delete("/me", response_model=AccountDeleteResponse)
+def delete_my_account(
+    auth_user: Annotated[SupabaseAuthUser, Depends(get_current_auth_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AccountDeleteResponse:
+    """Delete the authenticated user's profile, devices, and Supabase Auth account."""
+    user = db.scalar(select(User).where(User.id == auth_user.user_id))
+    auth_deleted = delete_user_from_supabase(auth_user.user_id)
+
+    if user is None and not auth_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User account not found",
+        )
+
+    if user is not None:
+        db.delete(user)
+        db.commit()
+
+    return AccountDeleteResponse(deleted=True, auth_deleted=auth_deleted)
 
