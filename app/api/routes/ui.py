@@ -674,3 +674,167 @@ def delete_account_ui() -> HTMLResponse:
     """Serve a public Play Store-compliant account deletion page."""
     return HTMLResponse(content=_DELETE_ACCOUNT_HTML)
 
+
+_LEGAL_PAGE_STYLE = """
+  :root {
+    --bg: #fff5f7;
+    --card: #ffffff;
+    --text: #1f1722;
+    --muted: #5b4b58;
+    --border: #f0d9e1;
+    --accent: #e11d74;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #ffe4ee, var(--bg) 55%);
+    color: var(--text);
+    padding: 32px 16px;
+    line-height: 1.65;
+  }
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    box-shadow: 0 20px 45px rgba(225, 29, 116, 0.08);
+  }
+  h1 { margin: 0 0 6px; color: var(--accent); font-size: 28px; }
+  .updated { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
+  h2 { margin: 22px 0 8px; font-size: 18px; }
+  p, li { color: var(--muted); font-size: 14px; }
+  ul { padding-left: 20px; }
+  a { color: var(--accent); }
+"""
+
+
+_TERMS_HTML = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — Blushby</title>
+  <style>{_LEGAL_PAGE_STYLE}</style>
+</head>
+<body>
+  <main class="container">
+    <h1>Blushby Terms of Service</h1>
+    <p class="updated">Last updated: December 18, 2026</p>
+
+    <p>
+      Welcome to <strong>Blushby</strong>. By creating an account or using the Blushby mobile
+      application or web services, you agree to these Terms of Service.
+    </p>
+
+    <h2>1. Eligibility</h2>
+    <p>
+      You must be at least 13 years old (or the minimum legal age required in your jurisdiction)
+      to use Blushby. You are responsible for maintaining the confidentiality of your login
+      credentials and all activity under your account.
+    </p>
+
+    <h2>2. Acceptable Use &amp; User Content</h2>
+    <ul>
+      <li>Be respectful and do not post or send abusive, harassing, hateful, or illegal content.</li>
+      <li>Do not impersonate others, spam, scrape, or attempt unauthorized access to the service.</li>
+      <li>
+        You retain ownership of content you share (such as profile details, messages, photos,
+        videos, and voice notes), and grant Blushby a limited license to host and deliver it to
+        operate the service.
+      </li>
+    </ul>
+
+    <h2>3. Purchases &amp; Digital Goods</h2>
+    <p>
+      Any optional in-app purchases or subscriptions offered in Blushby are processed through
+      Google Play Billing (or the applicable app store) and are subject to the store&apos;s
+      payment and refund policies.
+    </p>
+
+    <h2>4. Account Termination &amp; Deletion</h2>
+    <p>
+      We may suspend or terminate accounts that violate these terms. You may permanently delete
+      your account and associated personal data at any time at
+      <a href="/delete-account">https://blushby-be-1.onrender.com/delete-account</a>.
+    </p>
+
+    <h2>5. Disclaimer &amp; Limitation of Liability</h2>
+    <p>
+      Blushby is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without
+      warranties of any kind, to the maximum extent permitted by applicable law.
+    </p>
+
+    <h2>6. Contact</h2>
+    <p>
+      For questions regarding these Terms of Service, please contact us at
+      <a href="mailto:trishala13kohad@gmail.com">trishala13kohad@gmail.com</a>.
+    </p>
+  </main>
+</body>
+</html>
+"""
+
+
+_PRIVACY_HTML = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Blushby</title>
+  <style>{_LEGAL_PAGE_STYLE}</style>
+</head>
+<body>
+  <main class="container">
+    <h1>Blushby Privacy Policy</h1>
+    <p class="updated">Last updated: December 18, 2026</p>
+
+    <p>
+      This Privacy Policy explains how <strong>Blushby</strong> collects, uses, and protects your
+      information when you use our mobile application and web services.
+    </p>
+
+    <h2>1. Information We Collect</h2>
+    <ul>
+      <li><strong>Account &amp; Profile Info:</strong> Email address, username, full name, age, gender, and country.</li>
+      <li><strong>Preferences &amp; User Content:</strong> Matching preferences, in-app messages, photos, videos, and voice notes you choose to share.</li>
+      <li><strong>Device &amp; Diagnostics:</strong> Device identifiers, push notification tokens, crash logs, and diagnostics to keep the app reliable and secure.</li>
+    </ul>
+
+    <h2>2. How We Use Information</h2>
+    <p>
+      We use your information to authenticate your account, provide core app and matching
+      functionality, deliver messages and notifications, prevent fraud, and improve app stability.
+      We do not sell your personal data to third parties.
+    </p>
+
+    <h2>3. Data Deletion</h2>
+    <p>
+      You can permanently delete your Blushby account and associated data anytime at
+      <a href="/delete-account">https://blushby-be-1.onrender.com/delete-account</a>.
+    </p>
+
+    <h2>4. Contact</h2>
+    <p>
+      Questions about privacy? Email us at
+      <a href="mailto:trishala13kohad@gmail.com">trishala13kohad@gmail.com</a>.
+    </p>
+  </main>
+</body>
+</html>
+"""
+
+
+@router.get("/terms", response_class=HTMLResponse, include_in_schema=False)
+def terms_of_service() -> HTMLResponse:
+    """Serve a public Terms of Service webpage for Google Play."""
+    return HTMLResponse(content=_TERMS_HTML)
+
+
+@router.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
+def privacy_policy() -> HTMLResponse:
+    """Serve a public Privacy Policy webpage for Google Play."""
+    return HTMLResponse(content=_PRIVACY_HTML)
+
