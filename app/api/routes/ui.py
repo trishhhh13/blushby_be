@@ -448,3 +448,229 @@ def auth_ui() -> HTMLResponse:
     """Serve a lightweight Login & Sign Up screen for testing the API."""
     return HTMLResponse(content=_AUTH_UI_HTML)
 
+
+_DELETE_ACCOUNT_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account — Blushby</title>
+  <style>
+    :root {
+      --bg: #fff5f7;
+      --card: #ffffff;
+      --text: #1f1722;
+      --muted: #6e5c6b;
+      --border: #f0d9e1;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --soft: #fdf2f6;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #ffe4ee, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 20px 45px rgba(225, 29, 116, 0.08);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      color: #e11d74;
+    }
+    p.subtitle {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .info-box {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .info-box ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus {
+      border-color: #e11d74;
+      box-shadow: 0 0 0 3px rgba(225, 29, 116, 0.12);
+    }
+    .danger-btn {
+      margin-top: 4px;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .danger-btn:hover { background: var(--danger-hover); }
+    .danger-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      display: none;
+      word-break: break-word;
+    }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
+    .status.err { display: block; background: var(--err-bg); color: var(--err-text); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Delete Your Blushby Account</h1>
+    <p class="subtitle">
+      Request permanent deletion of your Blushby account and associated personal data.
+    </p>
+
+    <div class="info-box">
+      <strong>What will be permanently deleted:</strong>
+      <ul>
+        <li>Your profile details (name, username, email, gender, age, country)</li>
+        <li>Your matching preferences and saved filters</li>
+        <li>Your registered devices and push notification tokens</li>
+        <li>Your authentication credentials</li>
+      </ul>
+    </div>
+
+    <form id="delete-form" onsubmit="handleDeleteAccount(event)">
+      <label>
+        Account Email
+        <input type="email" id="del-email" placeholder="you@example.com" required />
+      </label>
+      <label>
+        Password
+        <input type="password" id="del-password" placeholder="Enter your password" required />
+      </label>
+      <button type="submit" class="danger-btn" id="del-submit">
+        Permanently Delete Account
+      </button>
+    </form>
+
+    <div id="status-box" class="status"></div>
+  </main>
+
+  <script>
+    function showStatus(msg, isError = false) {
+      const box = document.getElementById("status-box");
+      box.textContent = msg;
+      box.className = "status " + (isError ? "err" : "ok");
+    }
+
+    async function extractError(res) {
+      try {
+        const data = await res.json();
+        if (typeof data.detail === "string") return data.detail;
+        if (Array.isArray(data.detail)) return data.detail.map(d => d.msg).join(", ");
+        return JSON.stringify(data);
+      } catch {
+        return `Request failed (${res.status})`;
+      }
+    }
+
+    async function handleDeleteAccount(e) {
+      e.preventDefault();
+      if (!window.confirm("This will permanently delete your Blushby account and data. Continue?")) {
+        return;
+      }
+
+      const btn = document.getElementById("del-submit");
+      btn.disabled = true;
+      try {
+        const loginRes = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("del-email").value.trim(),
+            password: document.getElementById("del-password").value
+          })
+        });
+        if (!loginRes.ok) {
+          showStatus(await extractError(loginRes), true);
+          return;
+        }
+        const loginData = await loginRes.json();
+        if (!loginData.access_token) {
+          showStatus("Could not verify your account session.", true);
+          return;
+        }
+
+        const delRes = await fetch("/api/v1/users/me", {
+          method: "DELETE",
+          headers: { Authorization: "Bearer " + loginData.access_token }
+        });
+        if (!delRes.ok) {
+          showStatus(await extractError(delRes), true);
+          return;
+        }
+
+        document.getElementById("delete-form").reset();
+        showStatus("Your Blushby account and associated data have been permanently deleted.");
+      } catch (err) {
+        showStatus("Network error: " + err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
+"""
+
+
+@router.get("/delete-account", response_class=HTMLResponse, include_in_schema=False)
+def delete_account_ui() -> HTMLResponse:
+    """Serve a public Play Store-compliant account deletion page."""
+    return HTMLResponse(content=_DELETE_ACCOUNT_HTML)
+
