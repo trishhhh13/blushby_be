@@ -92,10 +92,10 @@ def _valid_profile_payload() -> dict[str, Any]:
     return {
         "username": "aarav_13",
         "full_name": "Aarav Sharma",
-        "gender": "boy",
+        "gender": "male",
         "age": 22,
         "country": "IN",
-        "preferred_gender": "girl",
+        "preferred_gender": "female",
         "preferred_age_min": 19,
         "preferred_age_max": 25,
         "preferred_countries": ["IN", "AE"],
@@ -148,8 +148,8 @@ def test_upsert_and_get_my_profile(monkeypatch: Any) -> None:
     assert data["id"] == str(user_id)
     assert data["email"] == "aarav@example.com"
     assert data["username"] == "aarav_13"
-    assert data["gender"] == "boy"
-    assert data["preferred_gender"] == "girl"
+    assert data["gender"] == "male"
+    assert data["preferred_gender"] == "female"
     assert data["preferred_countries"] == ["IN", "AE"]
     assert data["avoided_countries"] == ["XX"]
 

@@ -43,6 +43,17 @@ class User(Base):
     avoided_countries: Mapped[list[str]] = mapped_column(
         ARRAY(String(64)), default=list, server_default="{}", nullable=False
     )
+    bio: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    hobbies: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), default=list, server_default="{}", nullable=False
+    )
+    relationship_intent: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    coins_balance: Mapped[int] = mapped_column(
+        Integer, default=120, server_default="120", nullable=False
+    )
+    hype_points: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

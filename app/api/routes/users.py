@@ -65,6 +65,9 @@ def upsert_my_profile(
             preferred_age_max=payload.preferred_age_max,
             preferred_countries=payload.preferred_countries,
             avoided_countries=payload.avoided_countries,
+            bio=payload.bio,
+            hobbies=payload.hobbies,
+            relationship_intent=payload.relationship_intent,
         )
         db.add(user)
     else:
@@ -80,6 +83,9 @@ def upsert_my_profile(
         user.preferred_age_max = payload.preferred_age_max
         user.preferred_countries = payload.preferred_countries
         user.avoided_countries = payload.avoided_countries
+        user.bio = payload.bio
+        user.hobbies = payload.hobbies
+        user.relationship_intent = payload.relationship_intent
 
     db.flush()
 

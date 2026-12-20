@@ -217,8 +217,8 @@ _AUTH_UI_HTML = """<!DOCTYPE html>
           <label>
             Gender
             <select id="su-gender" required>
-              <option value="girl">Girl</option>
-              <option value="boy">Boy</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
               <option value="other">Other</option>
             </select>
           </label>
@@ -236,8 +236,8 @@ _AUTH_UI_HTML = """<!DOCTYPE html>
             Looking For
             <select id="su-pref-gender">
               <option value="any">Any</option>
-              <option value="boy">Boy</option>
-              <option value="girl">Girl</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
             </select>
           </label>
         </div>

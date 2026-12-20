@@ -69,10 +69,10 @@ def _valid_signup_payload() -> dict[str, Any]:
         "password": "StrongPassword123",
         "username": "aarav_13",
         "full_name": "Aarav Sharma",
-        "gender": "boy",
+        "gender": "male",
         "age": 22,
         "country": "IN",
-        "preferred_gender": "girl",
+        "preferred_gender": "female",
         "preferred_age_min": 19,
         "preferred_age_max": 25,
         "preferred_countries": ["IN", "AE"],
@@ -115,7 +115,7 @@ def test_signup_with_supabase_session(monkeypatch: Any) -> None:
     assert data["user"]["id"] == str(supabase_uid)
     assert data["user"]["email"] == "aarav@example.com"
     assert data["user"]["username"] == "aarav_13"
-    assert data["user"]["preferred_gender"] == "girl"
+    assert data["user"]["preferred_gender"] == "female"
     assert data["user"]["preferred_countries"] == ["IN", "AE"]
     assert data["user"]["avoided_countries"] == ["XX"]
     assert len(fake_db.devices) == 1
@@ -193,7 +193,7 @@ def test_login_success_with_device(monkeypatch: Any) -> None:
             id=supabase_uid,
             email="aarav@example.com",
             username="aarav_13",
-            gender="boy",
+            gender="male",
             age=22,
             preferred_countries=["IN"],
             avoided_countries=[],
@@ -308,7 +308,7 @@ def test_login_inactive_user(monkeypatch: Any) -> None:
             id=supabase_uid,
             email="aarav@example.com",
             username="aarav_13",
-            gender="boy",
+            gender="male",
             age=22,
             preferred_countries=[],
             avoided_countries=[],
