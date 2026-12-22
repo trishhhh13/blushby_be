@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes.auth import router as auth_router
@@ -28,6 +29,19 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     if engine is not None:
         try:
             Base.metadata.create_all(bind=engine)
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        """
+                        ALTER TABLE users
+                          ADD COLUMN IF NOT EXISTS bio VARCHAR(500),
+                          ADD COLUMN IF NOT EXISTS hobbies VARCHAR(64)[] NOT NULL DEFAULT '{}',
+                          ADD COLUMN IF NOT EXISTS relationship_intent VARCHAR(120),
+                          ADD COLUMN IF NOT EXISTS coins_balance INTEGER NOT NULL DEFAULT 120,
+                          ADD COLUMN IF NOT EXISTS hype_points INTEGER NOT NULL DEFAULT 0;
+                        """
+                    )
+                )
         except SQLAlchemyError as exc:
             logger.warning("Could not initialize database tables on startup: %s", exc)
     yield
