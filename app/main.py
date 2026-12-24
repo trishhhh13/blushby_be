@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
@@ -29,19 +29,19 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     if engine is not None:
         try:
             Base.metadata.create_all(bind=engine)
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        """
-                        ALTER TABLE users
-                          ADD COLUMN IF NOT EXISTS bio VARCHAR(500),
-                          ADD COLUMN IF NOT EXISTS hobbies VARCHAR(64)[] NOT NULL DEFAULT '{}',
-                          ADD COLUMN IF NOT EXISTS relationship_intent VARCHAR(120),
-                          ADD COLUMN IF NOT EXISTS coins_balance INTEGER NOT NULL DEFAULT 120,
-                          ADD COLUMN IF NOT EXISTS hype_points INTEGER NOT NULL DEFAULT 0;
-                        """
-                    )
-                )
+            alter_statements = [
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR(500)",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS hobbies VARCHAR(64)[] NOT NULL DEFAULT '{}'",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS relationship_intent VARCHAR(120)",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS coins_balance INTEGER NOT NULL DEFAULT 120",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS hype_points INTEGER NOT NULL DEFAULT 0",
+            ]
+            for stmt in alter_statements:
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(text(stmt))
+                except SQLAlchemyError as col_exc:
+                    logger.warning("Column migration failed (%s): %s", stmt, col_exc)
         except SQLAlchemyError as exc:
             logger.warning("Could not initialize database tables on startup: %s", exc)
     yield
@@ -70,9 +70,15 @@ def create_app() -> FastAPI:
     @application.exception_handler(SQLAlchemyError)
     def handle_sqlalchemy_error(_: Request, exc: SQLAlchemyError) -> JSONResponse:
         logger.error("Database error: %s", exc)
+        if isinstance(exc, (OperationalError, InterfaceError)):
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Database unreachable"},
+            )
+        reason = str(getattr(exc, "orig", exc)).splitlines()[0]
         return JSONResponse(
-            status_code=503,
-            content={"detail": "Database unreachable"},
+            status_code=500,
+            content={"detail": f"Database error ({type(exc).__name__}): {reason}"},
         )
 
     application.include_router(health_router)
