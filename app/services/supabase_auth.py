@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import Any, Optional
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -85,8 +86,12 @@ def _parse_auth_result(data: dict[str, Any], fallback_email: str) -> SupabaseAut
 
 def sign_up_with_supabase(email: str, password: str) -> SupabaseAuthResult:
     """Create a user in Supabase Auth via /auth/v1/signup."""
+    settings = get_settings()
+    path = "/auth/v1/signup"
+    if settings.auth_redirect_url:
+        path = f"{path}?redirect_to={quote(settings.auth_redirect_url, safe='')}"
     data = _post_supabase_auth(
-        "/auth/v1/signup",
+        path,
         {"email": email, "password": password},
     )
     return _parse_auth_result(data, email)
